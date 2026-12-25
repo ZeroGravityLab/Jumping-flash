@@ -96,6 +96,16 @@ function MovementLogic.chainAirTime(cfg, perfect: boolean): number
 	return rise + MovementLogic.chainFallTime(cfg, perfect)
 end
 
+-- 가만히 있다가 height를 떨어지는 시간 (종단 속도 포함, 첫 등장 낙하)
+function MovementLogic.dropTime(cfg, height: number): number
+	local toTerminal = cfg.TerminalFall / cfg.Gravity
+	local terminalDrop = cfg.TerminalFall * toTerminal / 2
+	if height <= terminalDrop then
+		return math.sqrt(2 * height / cfg.Gravity)
+	end
+	return toTerminal + (height - terminalDrop) / cfg.TerminalFall
+end
+
 -- 같은 높이에 착지할 때의 수평 도달 거리
 function MovementLogic.chainReach(cfg, perfect: boolean): number
 	return cfg.AirSpeed * MovementLogic.chainAirTime(cfg, perfect)

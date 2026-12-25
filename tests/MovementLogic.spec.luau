@@ -1,4 +1,6 @@
+local Arrival = require("../src/ReplicatedStorage/Config/Arrival")
 local Movement = require("../src/ReplicatedStorage/Config/Movement")
+local World = require("../src/ReplicatedStorage/Config/World")
 local MovementLogic = require("../src/ReplicatedStorage/Shared/MovementLogic")
 local check = require("./check")
 
@@ -98,6 +100,21 @@ return {
 		check.equal(MovementLogic.clampFall(Movement, -500, false), -Movement.TerminalFall)
 		check.equal(MovementLogic.clampFall(Movement, -500, true), -Movement.StompDive)
 		check.equal(MovementLogic.clampFall(Movement, 20, false), 20)
+	end,
+
+	["낙하 시간: 종단 속도 전에는 자유 낙하, 그 뒤에는 일정한 속도"] = function()
+		check.near(MovementLogic.dropTime(Movement, 55), 1, 1e-9)
+		local extra = MovementLogic.dropTime(Movement, 500) - MovementLogic.dropTime(Movement, 340)
+		check.near(extra, 160 / Movement.TerminalFall, 1e-9)
+	end,
+
+	["첫 등장은 3~4초이고, 한쪽으로 계속 가도 허브 밖으로 나가지 않는다"] = function()
+		local seconds = MovementLogic.dropTime(Movement, Arrival.Height)
+		check.truthy(seconds >= 3 and seconds <= 4, "낙하 시간 " .. seconds)
+		local hub = World.Islands[1]
+		check.equal(hub.id, Arrival.Island)
+		local spawnOffset = 22 -- WorldBuilder.buildSpawn
+		check.truthy(spawnOffset + Movement.AirSpeed * seconds < hub.radius * 0.8)
 	end,
 
 	["탄도 위치"] = function()

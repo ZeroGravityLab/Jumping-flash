@@ -92,7 +92,7 @@ end
 local function buildFade(): Frame
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "SkyhopFade"
-	gui.IgnoreGuiInset = true
+	gui.ScreenInsets = Enum.ScreenInsets.None -- 노치 옆까지 덮는다 (IgnoreGuiInset은 노치 옆 띠를 비워 둔다)
 	gui.ResetOnSpawn = false
 	gui.DisplayOrder = 10
 	gui.Parent = player:WaitForChild("PlayerGui")

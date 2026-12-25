@@ -71,6 +71,46 @@ local function ring(position: Vector3, color: Color3, fromSize: number, toSize: 
 	Debris:AddItem(part, duration + 0.1)
 end
 
+-- 바닥을 훑고 퍼지는 속이 빈 고리. ring()은 속이 찬 원판이라 크게 키우면 흰 접시처럼 보인다
+local WAVE_PIXELS = 12 -- 1 stud당 픽셀
+local function wave(position: Vector3, color: Color3, size: number, duration: number)
+	local part = Instance.new("Part")
+	part.Name = "Wave"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(size, 0.1, size)
+	part.CFrame = CFrame.new(position + Vector3.new(0, 0.5, 0))
+	local surface = Instance.new("SurfaceGui")
+	surface.Face = Enum.NormalId.Top
+	surface.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+	surface.PixelsPerStud = WAVE_PIXELS
+	surface.LightInfluence = 0
+	surface.Parent = part
+	local circle = Instance.new("Frame")
+	circle.AnchorPoint = Vector2.new(0.5, 0.5)
+	circle.Position = UDim2.fromScale(0.5, 0.5)
+	circle.Size = UDim2.fromScale(0.08, 0.08)
+	circle.BackgroundTransparency = 1
+	circle.Parent = surface
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(0.5, 0)
+	corner.Parent = circle
+	local stroke = Instance.new("UIStroke")
+	stroke.Thickness = WAVE_PIXELS * 1.4
+	stroke.Color = color
+	stroke.Parent = circle
+	part.Parent = folder
+	local info = TweenInfo.new(duration, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	-- 외곽선은 원 바깥에 그려지므로 판 끝에서 잘리지 않게 조금 작게 끝낸다
+	TweenService:Create(circle, info, { Size = UDim2.fromScale(0.9, 0.9) }):Play()
+	TweenService:Create(stroke, info, { Transparency = 1, Thickness = WAVE_PIXELS * 0.5 }):Play()
+	Debris:AddItem(part, duration + 0.1)
+end
+
 local function tierColor(tier: number): Color3
 	local rgb = Movement.PerfectStreakTiers[tier].color
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
@@ -192,6 +232,15 @@ function Effects.start(hop)
 			play("Land", 0.7, 0.8)
 			ring(position, COLOR.Shockwave, 3, 22, 0.4)
 		end
+	end)
+
+	-- 첫 등장 착지: 두 겹 충격파와 사방으로 튀는 반짝이
+	hop.onArrive:Connect(function(position)
+		play("Land", 0.55, 1)
+		ring(position, COLOR.Shockwave, 3, 16, 0.3)
+		wave(position, COLOR.Shockwave, 56, 0.8)
+		task.delay(0.12, wave, position, COLOR.Perfect, 38, 0.7)
+		sparkleBurst(position + Vector3.new(0, 1, 0), COLOR.Shockwave, 36)
 	end)
 
 	-- 러시에서 밟혀 휘청: 쿵 소리와 머리 위를 도는 별

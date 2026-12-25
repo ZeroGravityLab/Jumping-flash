@@ -20,6 +20,7 @@ local HopController = {
 	onBounce = Signal.new(), -- (kind: "stomp" | "pad" | "buddy", combo, feetPosition, part?)
 	onLand = Signal.new(), -- (stomped, feetPosition)
 	onBell = Signal.new(), -- (feetPosition)
+	onArrive = Signal.new(), -- (feetPosition) 첫 등장 낙하가 끝나 처음 닿았을 때
 	onRespawn = Signal.new(), -- 구름 바다로 떨어져 되돌아왔을 때
 	onStaggered = Signal.new(), -- (seconds, reason?) 휘청일 때 (러시 밟힘, 보스 번개 "zap")
 	stats = {
@@ -52,6 +53,7 @@ local bufferedJumpAt = -math.huge
 local launchVelocity: number? = nil -- Humanoid가 덧붙인 초속을 되돌릴 목표값
 local lastBellAt = -math.huge
 local nearBell = false
+local arriving = false -- 첫 등장 낙하 중. 최고 고도로 세지 않는다
 local safePosition: Vector3? = nil -- 떨어졌을 때 돌아올 곳: 마지막으로 가장자리가 아닌 땅에 서 있던 자리
 local lastSafeCheckAt = 0
 
@@ -135,6 +137,13 @@ local function launch(velocity: number)
 	root.AssemblyLinearVelocity = Vector3.new(v.X, velocity, v.Z)
 end
 
+local function finishArrival()
+	if arriving then
+		arriving = false
+		HopController.onArrive:Fire(HopController.feetPosition())
+	end
+end
+
 local function land(now: number)
 	local wasStomping = stomping
 	grounded = true
@@ -146,6 +155,7 @@ local function land(now: number)
 	humanoid.WalkSpeed = Movement.WalkSpeed
 	humanoid.JumpPower = Movement.JumpVelocity[1]
 	HopController.onLand:Fire(wasStomping, HopController.feetPosition())
+	finishArrival()
 
 	if now - bufferedJumpAt <= Movement.JumpBuffer then
 		bufferedJumpAt = -math.huge
@@ -170,6 +180,7 @@ local function resetAirState()
 	arcLaunched = false
 	stomping = false
 	combo = 0
+	arriving = false
 	lastGroundedAt = -math.huge
 	bufferedJumpAt = -math.huge
 	humanoid.WalkSpeed = Movement.AirSpeed
@@ -188,6 +199,20 @@ local function respawnAfterFall()
 	root.AssemblyLinearVelocity = Vector3.zero
 	resetAirState()
 	HopController.onRespawn:Fire()
+end
+
+-- 첫 등장: 지금 자리에서 height 위로 올려 떨어뜨린다 (UI/Arrival이 구름 화면 뒤에서 부른다)
+function HopController.skydive(height: number): boolean
+	if not root or humanoid.Health <= 0 then
+		return false
+	end
+	character:PivotTo(character:GetPivot() + Vector3.new(0, height, 0))
+	root.AssemblyLinearVelocity = Vector3.zero
+	resetAirState()
+	-- 옮긴 직후에는 FloorMaterial이 아직 땅이라, 바로 착지한 것으로 보지 않게 막는다
+	groundLockUntil = os.clock() + Movement.GroundLockTime
+	arriving = true
+	return true
 end
 
 local safeParams = RaycastParams.new()
@@ -281,6 +306,7 @@ local function bounce(kind: string, velocity: number, part: BasePart?)
 	end
 	launch(velocity)
 	HopController.onBounce:Fire(kind, combo, HopController.feetPosition(), part)
+	finishArrival()
 end
 
 local function popPuffling(part: BasePart)
@@ -459,7 +485,9 @@ local function step(dt: number)
 	end
 
 	checkBells(now)
-	HopController.stats.maxAltitude = math.max(HopController.stats.maxAltitude, HopController.altitude())
+	if not arriving then
+		HopController.stats.maxAltitude = math.max(HopController.stats.maxAltitude, HopController.altitude())
+	end
 end
 
 local function onStateChanged(_, newState: Enum.HumanoidStateType)

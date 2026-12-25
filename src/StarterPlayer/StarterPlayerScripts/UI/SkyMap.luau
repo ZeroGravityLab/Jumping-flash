@@ -261,7 +261,7 @@ function SkyMap.guide(residentId: string)
 	end
 	placeBeam(position)
 	guideTarget = residentId
-	ui.toast(t("MapGuiding", displayName(residentId)))
+	ui.toast(t("MapGuiding", displayName(residentId)), true)
 end
 
 -- 주민이 아닌 장소(이야기 끝에 생긴 등대 등)로 안내한다
@@ -269,7 +269,7 @@ function SkyMap.guideAt(position: Vector3, name: string)
 	clearGuide()
 	placeBeam(position)
 	guidePosition = position
-	ui.toast(t("MapGuidingPlace", name))
+	ui.toast(t("MapGuidingPlace", name), true)
 end
 
 -- 보스 핀을 골랐을 때: 열렸으면 의뢰처럼, 아직이면 종 게이지가 얼마나 남았는지
@@ -649,7 +649,7 @@ local function refreshUnlock()
 	end
 	local now = RequestLogic.isMapUnlocked(Requests, progress())
 	if now and not unlocked and loaded then
-		ui.toast(t("MapUnlocked"))
+		ui.toast(t("MapUnlocked"), true)
 	end
 	unlocked = now
 	loaded = true

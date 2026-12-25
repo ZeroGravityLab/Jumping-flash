@@ -1,4 +1,5 @@
 -- 의뢰 화면: 주민 대화창, 진행 표시, 결과 창, 주민 이야기 엔딩 카드, 실패 알림
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -17,6 +18,7 @@ local COLOR = {
 	silver = Color3.fromRGB(210, 220, 235),
 	bronze = Color3.fromRGB(220, 150, 100),
 	Fail = Color3.fromRGB(255, 150, 150),
+	Good = Color3.fromRGB(255, 240, 170),
 }
 local MEDAL_KEY = { gold = "MedalGold", silver = "MedalSilver", bronze = "MedalBronze" }
 local RESULT_SECONDS = 4
@@ -162,7 +164,10 @@ local function layout()
 	result.Size = UDim2.fromOffset(math.min(380, viewport.X - 24), 170)
 	storyCard.Size = UDim2.fromOffset(math.min(540, viewport.X - 24), if viewport.X < 520 then 330 else 290)
 	-- 허브에서는 러시 대기 띠(위 116, 높이 50~64)가 늘 떠 있고 그 바로 밑에 Hud의 퍼펙트 팝업이 뜬다. 그 아래에 띄운다
-	toastLabel.Position = UDim2.new(0.5, 0, 0, if touch and portrait then 310 else 250)
+	-- 가로 휴대폰처럼 화면이 낮으면 남은 점프 표시(Hud: 바닥에서 74)를 가리지 않게 올린다
+	local toastTop = if touch and portrait then 310 else 250
+	local usableHeight = viewport.Y - GuiService:GetGuiInset().Y
+	toastLabel.Position = UDim2.new(0.5, 0, 0, math.min(toastTop, usableHeight - 84 - 56))
 	toastLabel.Size = UDim2.fromOffset(math.min(600, viewport.X - 24), 56)
 	toastLabel.TextSize = if viewport.X < 600 then 20 else 24
 end
@@ -412,8 +417,10 @@ function RequestUi.hideStory()
 	end
 end
 
-function RequestUi.toast(text: string)
+-- good: 실패·잠김이 아니라 좋은 소식(길 안내, 지도 열림, 별조각)이면 따뜻한 색으로 띄운다
+function RequestUi.toast(text: string, good: boolean?)
 	toastLabel.Text = text
+	toastLabel.TextColor3 = if good then COLOR.Good else COLOR.Fail
 	toastLabel.TextTransparency = 0
 	local stroke = toastLabel:FindFirstChildOfClass("UIStroke")
 	stroke.Transparency = 0

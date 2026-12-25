@@ -155,13 +155,13 @@ function StarShards.start(hop, ui)
 					if shard then
 						local found, total = CollectibleLogic.islandProgress(Collectibles, shard.island, current)
 						local island = t("Island_" .. shard.island)
-						ui.toast(t("ShardFound", island, found, total))
+						ui.toast(t("ShardFound", island, found, total), true)
 						chime(1.6)
 						local set = CollectibleLogic.setFor(Collectibles, shard.island)
 						local reward = set and ShopLogic.find(Shop, set.reward)
 						if reward and found == total then
 							task.delay(SET_TOAST_DELAY, function()
-								ui.toast(t("ShardSetDone", island, t("Item_" .. reward.id)))
+								ui.toast(t("ShardSetDone", island, t("Item_" .. reward.id)), true)
 								chime(2)
 							end)
 						end
