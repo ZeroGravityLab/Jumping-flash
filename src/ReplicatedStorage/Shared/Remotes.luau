@@ -11,5 +11,8 @@ return table.freeze({
 	ShopBuy = "ShopBuy", -- RemoteFunction(itemId) -> ok, reasonKey?. 사면 바로 장착한다
 	ShopEquip = "ShopEquip", -- RemoteFunction(category, itemId?) -> ok. itemId가 nil이면 그 칸을 비운다
 	ShardCollect = "ShardCollect", -- RemoteEvent(shardId). 숨은 별조각에 닿았다는 보고. 결과는 Shards 속성으로 알린다
+	GoldenStomp = "GoldenStomp", -- RemoteEvent(chaseId, step). 황금 퍼플링을 밟았다는 보고
+	GoldenEnd = "GoldenEnd", -- 서버 → 클라이언트 RemoteEvent({ caught, position, coins? }). coins는 함께 쫓은 사람만
+	ComboBest = "ComboBest", -- RemoteEvent(total). 하늘 콤보 최고 기록 (보여 주기용)
 	SettingsSave = "SettingsSave", -- RemoteEvent(settings 표). 서버가 SettingsLogic으로 걸러 저장한다
 })

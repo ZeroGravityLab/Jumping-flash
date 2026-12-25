@@ -1,8 +1,9 @@
--- 이동 장치: 종, 바운스 꽃, 퍼플링, 구름 계단, 상승 기류 (GDD 8.2~8.3). 허브의 지도 탁자도 여기서 만든다.
+-- 이동 장치: 종, 바운스 꽃, 퍼플링, 구름 계단, 상승 기류, 구름 대포 (GDD 8.2~8.3). 허브의 지도 탁자도 여기서 만든다.
 -- 태그로 동작을 정하고(HopController가 읽는다) 모양은 파트로 만든다
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local World = require(ReplicatedStorage.Config.World)
 local Tags = require(ReplicatedStorage.Shared.Tags)
 local Decor = require(script.Parent.Decor)
 
@@ -25,6 +26,8 @@ local COLOR = {
 	ShopStripeLight = Color3.fromRGB(245, 248, 255),
 	ShopGold = Color3.fromRGB(214, 160, 50),
 	ShopBoot = Color3.fromRGB(230, 70, 80),
+	Cannon = Color3.fromRGB(96, 142, 214),
+	CannonDark = Color3.fromRGB(38, 48, 78),
 }
 
 local function part(props: { [string]: any }): Part
@@ -432,6 +435,98 @@ function Features.updraftAt(base: Vector3, height: number, parent: Instance)
 	wind.LightEmission = 0.4
 	wind.Color = ColorSequence.new(Color3.fromRGB(235, 248, 255))
 	wind.Parent = column
+end
+
+-- 구름 대포: 도착 섬 쪽으로 기운 포신과 구름 받침. 말을 걸면 클라이언트 Cannon이 from에서 to로 날린다
+local BARREL_TILT = math.rad(52)
+local BARREL_LENGTH = 11
+
+function Features.CloudCannon(top: Vector3, spec, parent: Instance)
+	local cannon = World.Cannon
+	local target: Vector3? = nil
+	for _, island in World.Islands do
+		if island.id == spec.to.island then
+			local center = Vector3.new(island.center[1], island.center[2], island.center[3])
+			target = groundOrTop(center, spec.to.x, spec.to.z) + Vector3.new(0, cannon.landing, 0)
+		end
+	end
+	if not target then
+		warn("[Features] CloudCannon: unknown island", spec.to.island)
+		return
+	end
+	local base = groundOrTop(top, spec.x, spec.z)
+	local facing = CFrame.lookAt(base, Vector3.new(target.X, base.Y, target.Z))
+	local model = Instance.new("Model")
+	model.Name = "CloudCannon"
+	local stand = part({
+		Name = "Stand",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2, 11, 11),
+		CFrame = CFrame.new(base + Vector3.new(0, 0.6, 0)) * UPRIGHT,
+		Color = COLOR.StoneDark,
+		Material = Enum.Material.Slate,
+		Parent = model,
+	})
+	-- 포신: 포구(muzzle)가 기준 높이에 오게 놓는다. 원기둥은 X축이 길이라 앞(-Z)으로 돌려 눕힌다
+	local muzzle = base + Vector3.new(0, cannon.muzzle, 0)
+	local aim = CFrame.new(muzzle) * facing.Rotation * CFrame.Angles(BARREL_TILT, 0, 0)
+	local function barrel(name: string, back: number, length: number, diameter: number, color: Color3)
+		return part({
+			Name = name,
+			Shape = Enum.PartType.Cylinder,
+			Size = Vector3.new(length, diameter, diameter),
+			CFrame = aim * CFrame.new(0, 0, back) * CFrame.Angles(0, math.rad(90), 0),
+			Color = color,
+			CanCollide = false, -- 발사되는 캐릭터가 걸리지 않게
+			CanQuery = false,
+			Parent = model,
+		})
+	end
+	barrel("Barrel", BARREL_LENGTH / 2, BARREL_LENGTH, 6.4, COLOR.Cannon)
+	barrel("Rim", 0.6, 1.6, 7.6, COLOR.Bell)
+	barrel("Band", BARREL_LENGTH * 0.6, 1.2, 7, COLOR.Bell)
+	local hole = barrel("Hole", -0.25, 0.2, 5.2, COLOR.CannonDark)
+	-- 포구에서 뭉게구름이 피어올라 언덕 너머에서도 찾을 수 있다
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Texture = "rbxasset://textures/particles/smoke_main.dds"
+	smoke.Color = ColorSequence.new(COLOR.Cloud)
+	smoke.LightEmission = 0.5
+	smoke.Rate = 5
+	smoke.Lifetime = NumberRange.new(3, 4.5)
+	smoke.Speed = NumberRange.new(0, 1)
+	smoke.Acceleration = Vector3.new(0, 3.2, 0)
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.RotSpeed = NumberRange.new(-20, 20)
+	smoke.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.5), NumberSequenceKeypoint.new(1, 9) })
+	smoke.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.15, 0.35),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	smoke.Parent = hole
+	for i = 1, 8 do
+		local angle = i / 8 * math.pi * 2
+		local size = 4.4 + (i % 3) * 0.9
+		decorative(part({
+			Name = "Puff",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(size, size * 0.8, size),
+			CFrame = CFrame.new(base + Vector3.new(math.cos(angle) * 5.6, 1.2, math.sin(angle) * 5.6)),
+			Color = COLOR.Cloud,
+			Parent = model,
+		}))
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Launch!" -- 클라이언트가 언어에 맞게 바꾼다
+	prompt.ObjectText = "Cloud Cannon"
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = 14
+	prompt.RequiresLineOfSight = false
+	prompt:SetAttribute("Cannon", spec.to.island)
+	prompt:SetAttribute("From", muzzle)
+	prompt:SetAttribute("To", target)
+	prompt.Parent = stand
+	model.Parent = parent
 end
 
 function Features.Updraft(top: Vector3, spec, parent: Instance)

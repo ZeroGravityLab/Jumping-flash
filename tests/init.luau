@@ -2,7 +2,10 @@
 local process = require("@lune/process")
 
 local specs = {
+	CannonLogic = require("@self/CannonLogic.spec"),
 	CollectibleLogic = require("@self/CollectibleLogic.spec"),
+	ComboLogic = require("@self/ComboLogic.spec"),
+	GoldenLogic = require("@self/GoldenLogic.spec"),
 	GuardLogic = require("@self/GuardLogic.spec"),
 	MovementLogic = require("@self/MovementLogic.spec"),
 	RequestLogic = require("@self/RequestLogic.spec"),

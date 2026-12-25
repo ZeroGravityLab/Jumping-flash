@@ -38,6 +38,8 @@ return {
 				{ type = "BounceFlower", x = -96, z = -14 },
 				{ type = "Pufflings", x = -54, z = 104, heights = { 9, 14, 19 }, step = 16 },
 				{ type = "CloudSteps", x = 116, z = 54, count = 6, rise = 32 },
+				-- 풍차 초원으로 쏘아 올린다. to는 도착 자리 (그 섬 중심 기준)
+				{ type = "CloudCannon", x = 126, z = -4, to = { island = "WindmillMeadow", x = -100, z = 10 } },
 			},
 		},
 		{
@@ -63,11 +65,22 @@ return {
 				{ type = "BounceFlower", x = -20, z = 90 },
 				{ type = "BounceFlower", x = 96, z = -10 },
 				{ type = "Pufflings", x = 40, z = 40, heights = { 30, 60, 90, 120, 150 }, step = 22 },
+				{ type = "CloudCannon", x = -118, z = 30, to = { island = "Skyhaven", x = 112, z = 22 } },
 			},
 			-- 섬을 감아 오르는 작은 섬 정원. 꼭대기에 1장의 종
 			satellites = { count = 8, orbit = 118, rise = 52, startAngle = 200, angleStep = 42, radius = 22 },
 			summit = { height = 470, radius = 30 },
 		},
+	},
+
+	-- 구름 대포 비행. 내려올 때 속도(약 4 * arcHeight / seconds)가 Movement.TerminalFall을 넘지 않게 한다
+	Cannon = {
+		seconds = 4.2,
+		arcHeight = 160,
+		chargeSeconds = 0.7,
+		muzzle = 9, -- 땅에서 포구까지 높이
+		landing = 3, -- 도착 자리 땅에서 루트까지 높이
+		freeFrom = 0.55, -- 비행의 이 지점(0~1)부터 점프로 빠져나올 수 있다. 여기서 뛰면 도착 섬에 닿는다
 	},
 
 	-- 하늘 지도에만 보이는 앞으로의 섬 (GDD 6.3, 아직 월드에 없다). 좌표는 지도에 놓을 월드 x, z.

@@ -87,7 +87,7 @@ function LandingMarker.start(hop)
 
 	RunService.RenderStepped:Connect(function()
 		local root = hop.rootPart()
-		if not (root and not hop.isGrounded()) then
+		if not root or hop.isGrounded() or hop.isFlying() then
 			marker.Transparency = 1
 			shadow.Transparency = 1
 			return

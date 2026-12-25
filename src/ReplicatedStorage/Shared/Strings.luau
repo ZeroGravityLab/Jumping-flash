@@ -29,6 +29,26 @@ local LANGUAGES = {
 		ButtonStats = "STATS",
 		ButtonMap = "MAP",
 		ButtonSettings = "SETTINGS",
+
+		-- 하늘 콤보 (등급은 Config Combo.Ranks 순서)
+		ComboLive = "%d x %d",
+		ComboRank1 = "Nice hop",
+		ComboRank2 = "SOARING!",
+		ComboRank3 = "SKY DANCER!",
+		ComboRank4 = "STORM RIDER!",
+		ComboRank5 = "SKY LEGEND!",
+		ComboNewBest = "NEW BEST!",
+		ComboBest = "best %d",
+
+		-- 황금 퍼플링, 구름 대포
+		GoldenAppears = "A golden puffling over %s! Chase it!",
+		GoldenCaught = "You chased it to the top! +%d coins",
+		GoldenCaughtOther = "Someone caught the golden puffling!",
+		GoldenEscaped = "The golden puffling flew away. It will be back!",
+		CannonFire = "Launch!",
+		CannonName = "Cloud Cannon to %s",
+		CannonBusy = "Finish the request first, then fly!",
+
 		SettingsTitle = "Settings",
 		SettingsMusic = "Music",
 		SettingsSounds = "Sound effects",
@@ -237,6 +257,24 @@ local LANGUAGES = {
 		ButtonStats = "기록",
 		ButtonMap = "지도",
 		ButtonSettings = "설정",
+
+		ComboLive = "%d x %d",
+		ComboRank1 = "좋은 점프",
+		ComboRank2 = "훨훨!",
+		ComboRank3 = "하늘 무용수!",
+		ComboRank4 = "폭풍 기수!",
+		ComboRank5 = "하늘의 전설!",
+		ComboNewBest = "최고 기록!",
+		ComboBest = "최고 %d",
+
+		GoldenAppears = "%s에 황금 퍼플링이 나타났어요! 쫓아가요!",
+		GoldenCaught = "끝까지 쫓았어요! +%d 코인",
+		GoldenCaughtOther = "누군가 황금 퍼플링을 잡았어요!",
+		GoldenEscaped = "황금 퍼플링이 날아갔어요. 곧 다시 올 거예요!",
+		CannonFire = "발사!",
+		CannonName = "구름 대포: %s행",
+		CannonBusy = "하던 부탁을 먼저 끝내고 날아요!",
+
 		SettingsTitle = "설정",
 		SettingsMusic = "배경음악",
 		SettingsSounds = "효과음",

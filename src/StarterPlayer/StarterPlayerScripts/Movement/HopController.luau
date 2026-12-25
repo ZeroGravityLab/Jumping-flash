@@ -8,6 +8,8 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Movement = require(ReplicatedStorage.Config.Movement)
+local World = require(ReplicatedStorage.Config.World)
+local CannonLogic = require(ReplicatedStorage.Shared.CannonLogic)
 local MovementLogic = require(ReplicatedStorage.Shared.MovementLogic)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local Tags = require(ReplicatedStorage.Shared.Tags)
@@ -22,6 +24,7 @@ local HopController = {
 	onBell = Signal.new(), -- (feetPosition)
 	onArrive = Signal.new(), -- (feetPosition) 첫 등장 낙하가 끝나 처음 닿았을 때
 	onRespawn = Signal.new(), -- 구름 바다로 떨어져 되돌아왔을 때
+	onCannon = Signal.new(), -- (phase: "charge" | "fire" | "end", 루트 위치) 구름 대포 비행
 	onStaggered = Signal.new(), -- (seconds, reason?) 휘청일 때 (러시 밟힘, 보스 번개 "zap")
 	stats = {
 		startedAt = os.clock(),
@@ -54,6 +57,7 @@ local launchVelocity: number? = nil -- Humanoid가 덧붙인 초속을 되돌릴
 local lastBellAt = -math.huge
 local nearBell = false
 local arriving = false -- 첫 등장 낙하 중. 최고 고도로 세지 않는다
+local flight: { from: Vector3, to: Vector3, startedAt: number, fired: boolean }? = nil -- 구름 대포 비행
 local safePosition: Vector3? = nil -- 떨어졌을 때 돌아올 곳: 마지막으로 가장자리가 아닌 땅에 서 있던 자리
 local lastSafeCheckAt = 0
 
@@ -173,7 +177,21 @@ local function endPerfectStreak()
 	end
 end
 
+-- 구름 대포 비행을 끝낸다. 남은 공중 점프 2번으로 이어서 움직일 수 있다
+local function endFlight()
+	if not flight then
+		return
+	end
+	flight = nil
+	jumpsUsed = 1
+	arcLaunched = true
+	humanoid.WalkSpeed = Movement.AirSpeed
+	groundLockUntil = os.clock() + Movement.GroundLockTime
+	HopController.onCannon:Fire("end", root.Position)
+end
+
 local function resetAirState()
+	endFlight()
 	endPerfectStreak()
 	jumpsUsed = 0
 	grounded = false
@@ -215,6 +233,63 @@ function HopController.skydive(height: number): boolean
 	return true
 end
 
+function HopController.isArriving(): boolean
+	return arriving
+end
+
+function HopController.isFlying(): boolean
+	return flight ~= nil
+end
+
+-- 구름 대포: from(포구)에 잠깐 머문 뒤 to까지 포물선으로 난다 (Config World.Cannon)
+function HopController.fly(from: Vector3, to: Vector3): boolean
+	if not root or humanoid.Health <= 0 or flight then
+		return false
+	end
+	local now = os.clock()
+	if now < staggerUntil then
+		return false
+	end
+	resetAirState()
+	flight = { from = from, to = to, startedAt = now + World.Cannon.chargeSeconds, fired = false }
+	root.CFrame = CFrame.new(from) * root.CFrame.Rotation
+	root.AssemblyLinearVelocity = Vector3.zero
+	humanoid:ChangeState(Enum.HumanoidStateType.Freefall)
+	HopController.onCannon:Fire("charge", from)
+	return true
+end
+
+local FLIGHT_BREAK = 60 -- 있어야 할 자리에서 이보다 벗어나면 다른 코드가 옮긴 것이다 (러시 출발 등)
+
+local function updateFlight(now: number)
+	local f = flight :: any
+	local cannon = World.Cannon
+	local u = math.clamp((now - f.startedAt) / cannon.seconds, 0, 1)
+	local position = Vector3.new(CannonLogic.point(f.from, f.to, cannon.arcHeight, u))
+	if (root.Position - position).Magnitude > FLIGHT_BREAK then
+		endFlight()
+		return
+	end
+	local heading = Vector3.new(f.to.X - f.from.X, 0, f.to.Z - f.from.Z)
+	root.CFrame = CFrame.lookAt(position, position + heading)
+	root.AssemblyAngularVelocity = Vector3.zero
+	if now < f.startedAt then
+		root.AssemblyLinearVelocity = Vector3.zero
+		return
+	end
+	if not f.fired then
+		f.fired = true
+		HopController.onCannon:Fire("fire", position)
+	end
+	if u >= 1 then
+		root.AssemblyLinearVelocity = Vector3.new(0, -20, 0)
+		endFlight()
+	else
+		root.AssemblyLinearVelocity =
+			Vector3.new(CannonLogic.velocity(f.from, f.to, cannon.arcHeight, cannon.seconds, u))
+	end
+end
+
 local safeParams = RaycastParams.new()
 safeParams.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -241,6 +316,12 @@ local function onJumpPressed()
 	local now = os.clock()
 	if now < staggerUntil then
 		return -- 휘청이는 동안은 점프할 수 없다
+	end
+	if flight then
+		if now - flight.startedAt < World.Cannon.seconds * World.Cannon.freeFrom then
+			return
+		end
+		endFlight()
 	end
 	local rising = root.AssemblyLinearVelocity.Y > Movement.LandingMaxVy
 	if humanoid.FloorMaterial ~= Enum.Material.Air and not rising and now >= groundLockUntil then
@@ -289,7 +370,7 @@ function HopController.stagger(seconds: number, jumpsLost: number, reason: strin
 end
 
 function HopController.stomp()
-	if not root or grounded or stomping or humanoid.Health <= 0 then
+	if not root or grounded or stomping or flight or humanoid.Health <= 0 then
 		return
 	end
 	stomping = true
@@ -333,7 +414,9 @@ end
 local function tryBounce(hit: RaycastResult): boolean
 	local part = hit.Instance
 	if CollectionService:HasTag(part, Tags.Stompable) then
-		popPuffling(part)
+		if part:GetAttribute("Golden") == nil then -- 황금 퍼플링은 GoldenChase가 다음 칸으로 날려 보낸다
+			popPuffling(part)
+		end
 		HopController.stats.stomps += 1
 		bounce("stomp", Movement.StompBounce, part)
 	elseif CollectionService:HasTag(part, Tags.BouncePad) then
@@ -419,6 +502,11 @@ local function step(dt: number)
 		return
 	end
 
+	if flight then
+		updateFlight(now)
+		return
+	end
+
 	updateClouds(HopController.feetPosition().Y)
 	applyUpdraft()
 
@@ -449,7 +537,7 @@ local function step(dt: number)
 	elseif grounded then
 		local hit = probeBelow(0.5)
 		if hit and CollectionService:HasTag(hit.Instance, Tags.BouncePad) then
-			bounce("pad", Movement.BouncePadVelocity)
+			bounce("pad", Movement.BouncePadVelocity, hit.Instance)
 			return
 		end
 	end

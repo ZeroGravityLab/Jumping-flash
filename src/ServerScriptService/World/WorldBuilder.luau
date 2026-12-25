@@ -4,6 +4,7 @@
 -- 플레이어가 들어오기 전에 끝나야 하므로 Main이 캐릭터 생성을 잠시 막고 호출한다
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Golden = require(ReplicatedStorage.Config.Golden)
 local Requests = require(ReplicatedStorage.Config.Requests)
 local World = require(ReplicatedStorage.Config.World)
 local WorldGen = require(ReplicatedStorage.Shared.WorldGen)
@@ -87,6 +88,20 @@ local function exclusionsFor(island, spots: { any }): { any }
 	for _, resident in Requests.Residents do
 		if resident.island == island.id then
 			table.insert(list, { x = resident.x, z = resident.z, r = RESIDENT_CLEAR_RADIUS, sky = true })
+		end
+	end
+	-- 다른 섬의 구름 대포가 내려 주는 자리
+	for _, from in World.Islands do
+		for _, f in from.features or {} do
+			if f.type == "CloudCannon" and f.to.island == island.id then
+				table.insert(list, { x = f.to.x, z = f.to.z, r = 12, sky = true })
+			end
+		end
+	end
+	-- 황금 퍼플링이 기다리는 첫 칸은 나무에 가리지 않게 한다
+	for _, trail in Golden.Trails do
+		if trail.island == island.id then
+			table.insert(list, { x = trail.points[1][1], z = trail.points[1][3], r = 10, sky = true })
 		end
 	end
 	-- 의뢰 지점(랜턴·배달지 등)은 나무 잎이 덮지 않게 한다

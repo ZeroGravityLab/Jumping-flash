@@ -148,6 +148,53 @@ local function sparkleBurst(position: Vector3, color: Color3, count: number)
 	Debris:AddItem(anchor, 1.2)
 end
 
+-- 다른 모듈이 같은 반짝이와 차임을 쓴다 (하늘 콤보, 황금 퍼플링)
+function Effects.burst(position: Vector3, color: Color3, count: number)
+	if folder then
+		sparkleBurst(position, color, count)
+	end
+end
+
+-- 하늘에 터지는 큰 불꽃: 번쩍이는 공과 사방으로 뻗다 늘어지는 불티 (황금 퍼플링을 끝까지 쫓았을 때)
+function Effects.firework(position: Vector3, color: Color3)
+	if not folder then
+		return
+	end
+	local flash = Instance.new("Part")
+	flash.Shape = Enum.PartType.Ball
+	flash.Anchored = true
+	flash.CanCollide = false
+	flash.CanQuery = false
+	flash.CanTouch = false
+	flash.CastShadow = false
+	flash.Material = Enum.Material.Neon
+	flash.Color = color
+	flash.Transparency = 0.2
+	flash.Size = Vector3.one * 2
+	flash.CFrame = CFrame.new(position)
+	flash.Parent = folder
+	local emitter = sparkleEmitter(color)
+	emitter.LightEmission = 0.1 -- 더하는 빛이면 밝은 하늘에서 모두 하얗게 뜬다
+	emitter.Color = ColorSequence.new(color)
+	emitter.LightInfluence = 0
+	emitter.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 5.5), NumberSequenceKeypoint.new(1, 0) })
+	emitter.Lifetime = NumberRange.new(1, 1.7)
+	emitter.Speed = NumberRange.new(34, 62)
+	emitter.Drag = 2.6
+	emitter.Acceleration = Vector3.new(0, -16, 0)
+	emitter.Parent = flash
+	emitter:Emit(70)
+	TweenService:Create(flash, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.one * 11,
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(flash, 2)
+end
+
+function Effects.chime(semitones: number, volume: number?)
+	play("Chime", CHIME_BASE * 2 ^ (semitones / 12), volume or 0.6)
+end
+
 local function perfectChime(streak: number)
 	local step = SCALE_STEPS[math.min(streak, #SCALE_STEPS)]
 	play("Chime", CHIME_BASE * 2 ^ (step / 12), 0.6)
@@ -241,6 +288,36 @@ function Effects.start(hop)
 		wave(position, COLOR.Shockwave, 56, 0.8)
 		task.delay(0.12, wave, position, COLOR.Perfect, 38, 0.7)
 		sparkleBurst(position + Vector3.new(0, 1, 0), COLOR.Shockwave, 36)
+	end)
+
+	-- 구름 대포: 부푸는 음 → 펑 하고 고리·반짝이 → 나는 동안 뒤로 구름이 흩날린다
+	local puffs: ParticleEmitter? = nil
+	hop.onCannon:Connect(function(phase, position)
+		if phase == "charge" then
+			for i = 0, 2 do
+				task.delay(i * 0.2, Effects.chime, -5 + i * 4, 0.5)
+			end
+			return
+		end
+		if puffs then
+			puffs:Destroy()
+			puffs = nil
+		end
+		if phase ~= "fire" then
+			return
+		end
+		play("Land", 0.45, 1)
+		play("Jump", 0.7, 0.8)
+		wave(position, COLOR.Ring, 44, 0.7)
+		sparkleBurst(position, COLOR.Perfect, 30)
+		local root = hop.rootPart()
+		if root then
+			puffs = sparkleEmitter(COLOR.Ring)
+			puffs.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.6), NumberSequenceKeypoint.new(1, 0) })
+			puffs.Speed = NumberRange.new(1, 4)
+			puffs.Rate = 45
+			puffs.Parent = root
+		end
 	end)
 
 	-- 러시에서 밟혀 휘청: 쿵 소리와 머리 위를 도는 별
